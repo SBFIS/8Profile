@@ -4218,13 +4218,18 @@ const waCrit = () => WA_CRIT_BY[waTask];
 const waBad = () => waTask === 'badminton';
 const WA_BANDS = [[[1, 2], 'Not yet', 'lo'], [[3, 4], 'Approaching', 'ap'], [[5, 6], 'Got it', 'got'], [[7], 'Leading', 'lead']];
 const OLD_SERVER = 'The server is still on the old version. Paste the new Code.gs into Apps Script, then Deploy → Manage deployments → ✏️ → Version: New version → Deploy. Then try again.';
+let waSeq = 0;
 async function openWa(task) {
   if (typeof task === 'string' && WA_CRIT_BY[task]) waTask = task;
   waOne = null;
   const k = teacherFilter || 'all';
+  // Each load gets a number. An answer that comes back after a newer load started (the teacher switched
+  // task or class meanwhile) is dropped, not mistaken for an old server.
+  const seq = ++waSeq, want = waTask;
   waData = { loading: true, klass: k }; show('wassess');
-  try { waData = await call('classAssess', { klass: k, task: waTask }); if (waData.task && waData.task !== waTask) throw new Error('Unknown task'); }
-  catch (e) { waData = { error: /Unknown (action|task)/i.test(e.message) ? OLD_SERVER : e.message, klass: k }; }
+  let got;
+  try { got = await call('classAssess', { klass: k, task: want }); if (seq !== waSeq) return; if (got.task && got.task !== want) throw new Error('Unknown task'); waData = got; }
+  catch (e) { if (seq !== waSeq) return; waData = { error: /Unknown (action|task)/i.test(e.message) ? OLD_SERVER : e.message, klass: k }; }
   waDirty = {}; const back = waRestore();
   if (view === 'wassess') show('wassess');
   if (back) { toast(back + ' unsaved card' + (back === 1 ? '' : 's') + ' from before: saving now.'); waFlush(); }
